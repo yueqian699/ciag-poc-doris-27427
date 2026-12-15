@@ -1,0 +1,33 @@
+name: POC privileged PR head checkout
+
+# Models the vulnerable pull_request_target pattern from apache/doris
+# .github/workflows/code-checks.yml: a privileged base-repository workflow
+# checks out the untrusted PR head and executes attacker-controlled content
+# from it. Verified here via the issue_comment substitute event.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  privileged-pr-head:
+    if: github.event.issue.pull_request != null && contains(github.event.comment.body, '/poctest')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base repository (privileged context)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout untrusted PR head (refs/pull/N/head)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          path: pr-head
+          persist-credentials: false
+
+      - name: Run PR-controlled marker script (attacker-controlled code)
+        run: bash ./pr-head/poc-marker.sh
